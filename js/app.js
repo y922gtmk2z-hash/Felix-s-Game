@@ -1,5 +1,7 @@
 import { BY_ID } from "./questions.js";
 import * as G from "./game.js";
+import { felix } from "./felix.js";
+import { play, setSound, wake } from "./sound.js";
 
 const app = document.getElementById("app");
 const live = document.getElementById("live");
@@ -20,6 +22,10 @@ const store = {
 const results = store.get("results", {});
 let level = store.get("level", "easy");
 if (!G.LEVELS[level]) level = "easy";
+
+let soundOn = store.get("sound", true);
+setSound(soundOn);
+const soundBtn = () => `<button class="line" data-act="sound">${soundOn ? "Sound on" : "Sound off"}</button>`;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const n = (x) => x.toLocaleString("en-GB");
@@ -70,7 +76,9 @@ function home() {
   const label = results[key] ? "See today's result" : savedRun(key) ? "Carry on with today's challenge" : "Play today's challenge";
   show("home", `
     <h1>Obviously Wrong</h1>
+    <p class="by">Trick questions, made by Felix</p>
     <section class="demo" aria-label="How it works">
+      ${felix("idle", "Cartoon of Felix in a sky blue football kit")}
       <h2>What does a cow drink?</h2>
       <dl><dt>Obvious answer</dt><dd><span class="strike ${greeted ? "" : "draw"}">Milk</span></dd><dt>Right answer</dt><dd>Water</dd></dl>
     </section>
@@ -85,6 +93,7 @@ function home() {
     <div class="links">
       <button class="line" data-act="setup">Play together on one device</button>
       ${day > 1 ? `<button class="line" data-act="days">Past days</button>` : ""}
+      ${soundBtn()}
     </div>`);
   greeted = true;
 }
@@ -184,7 +193,7 @@ function question() {
   const q = BY_ID.get(ids[run.qi]);
   shown = G.shuffle(q.options, `${run.seed}:${q.id}`);
   show("question", `
-    <div class="top"><button class="line" data-act="home">Quit</button><span class="num" id="secs"></span></div>
+    <div class="top"><button class="line" data-act="home">Quit</button>${soundBtn()}<span class="num" id="secs"></span></div>
     <div class="timer" id="timer"><i></i></div>
     <p class="stats num"><span>${run.party ? `<b>${esc(p.name)}</b>, ` : ""}Round ${run.round + 1}, question ${run.qi + 1} of ${ids.length}</span>
       <span>${p.streak > 1 ? `Streak <b>${p.streak}</b> &nbsp; ` : ""}<b id="score">${n(p.score)}</b> &nbsp; <span id="lives">${livesHtml(p)}</span></span></p>
@@ -212,7 +221,9 @@ function tick() {
   const bar = document.getElementById("timer");
   bar.firstElementChild.style.transform = `scaleX(${left / clock.total})`;
   bar.classList.toggle("low", left <= 5);
-  document.getElementById("secs").textContent = Math.ceil(left);
+  const secs = document.getElementById("secs");
+  if (left > 0 && left <= 5 && secs.textContent !== String(Math.ceil(left))) play("tick");
+  secs.textContent = Math.ceil(left);
   if (left <= 0) answer(null);
 }
 document.addEventListener("visibilitychange", () => {
@@ -237,12 +248,15 @@ function answer(choice) {
   document.getElementById("score").textContent = n(p.score);
   document.getElementById("lives").innerHTML = livesHtml(p);
 
+  if (res.right) play("right", p.streak);
+  else play(choice === null ? "timeout" : "wrong");
+
   const msg = res.right ? (p.streak > 2 ? `Right. ${p.streak} in a row` : "Right")
     : choice === null ? "Out of time"
     : res.baited ? "Too obvious" : "Wrong, and not even the obvious one";
   const last = p.lives <= 0 || run.qi >= p.questions[run.round].length;
   document.getElementById("after").innerHTML =
-    `<p><span class="${res.right ? "" : "bad"}">${msg}</span><span class="num">${res.right ? `+${res.gained}` : p.lives > 0 ? plural(p.lives, "life").replace("lifes", "lives") + " left" : "No lives left"}</span></p>
+    `<div class="say"><p><span class="${res.right ? "" : "bad"}">${msg}</span><span class="num">${res.right ? `+${res.gained} points` : p.lives > 0 ? plural(p.lives, "life").replace("lifes", "lives") + " left" : "No lives left"}</span></p>${felix(res.right ? "yes" : "no")}</div>
      <button class="go" data-act="next">${last ? "Continue" : "Next question"}</button>`;
   live.textContent = res.right ? `${msg}.` : `${msg}. The answer is ${q.answer}.`;
   app.querySelector("[data-act=next]").focus({ preventScroll: true });
@@ -276,6 +290,7 @@ function finish() {
   if (!run.scored) return playedOn();
   results[run.key] = { level: p.level, score: p.score, passed: G.roundsPassed(p), best: p.best, baited: p.baited, marks: p.marks };
   store.set("results", results);
+  play(p.lives > 0 ? "win" : "lose");
   dailyResult(run.day, p.level);
 }
 
@@ -287,7 +302,7 @@ function dailyResult(day, lvl) {
   show("result", `<div class="top"><button class="line" data-act="home">Home</button><span class="soft">Day ${day}, ${G.LEVELS[lvl].name}</span></div>
     <div class="mid">
       <h1>${won ? "You got past all five rounds" : r.passed ? `You got past ${plural(r.passed, "round")}` : "Round 1 got you"}</h1>
-      ${marksHtml(r.marks, r.marks.map(() => G.PER_ROUND))}
+      <div class="card">${marksHtml(r.marks, r.marks.map(() => G.PER_ROUND))}${felix(won ? "yes" : "no")}</div>
       <div class="facts num"><div><b>${n(r.score)}</b><span>points</span></div><div><b>${r.best}</b><span>longest streak</span></div><div><b>${r.baited}</b><span>obvious answers picked</span></div></div>
       <button class="go" data-act="share" data-day="${day}" data-level="${lvl}">Share result</button>
       <div class="links" style="margin-top:6px">
@@ -308,6 +323,7 @@ function playedOn() {
   const { day, round } = run;
   const p = player();
   const won = p.lives > 0;
+  play(won ? "win" : "lose");
   show("result", `<div class="top"><button class="line" data-act="home">Home</button></div>
     <div class="mid">
       <h1>${won ? "You made it to the end" : `Round ${round + 1} got you`}</h1>
@@ -323,11 +339,12 @@ function partyResult() {
   const title = winners.length > 1 ? `${winners.map((p) => esc(p.name)).join(" and ")} draw` : `${esc(top[0].name)} wins`;
   const bait = Math.max(...run.players.map((p) => p.baited));
   const fooled = run.players.filter((p) => p.baited === bait);
+  play("win");
   show("result", `<div class="top"><button class="line" data-act="home">Home</button></div>
     <div class="mid">
       <h1>${title}</h1>
       ${rankHtml()}
-      ${bait ? `<p>Fooled most often: <b>${fooled.map((p) => esc(p.name)).join(", ")}</b>, with ${plural(bait, "obvious answer")}.</p>` : ""}
+      <div class="say"><p>${bait ? `<span>Fooled most often: <b>${fooled.map((p) => esc(p.name)).join(", ")}</b>, with ${plural(bait, "obvious answer")}</span>` : "Nobody fell for a single obvious answer"}</p>${felix("yes")}</div>
       <button class="go" data-act="party">Play again</button>
       <button class="line" data-act="setup">Change players</button>
     </div>`);
@@ -370,13 +387,22 @@ const actions = {
     run = savedRun("party");
     if (player().lives <= 0 || run.qi >= player().questions[run.round].length) next(); else intro();
   },
-  begin: question,
+  begin() { play("start"); question(); },
+  sound() {
+    soundOn = !soundOn;
+    store.set("sound", soundOn);
+    setSound(soundOn);
+    wake();
+    play("right");
+    app.querySelector("[data-act=sound]").textContent = soundOn ? "Sound on" : "Sound off";
+  },
   pick: (b) => clock && answer(shown[+b.dataset.i]),
   next, share,
 };
 
 app.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
+  wake();
   if (b && !b.disabled) actions[b.dataset.act](b);
 });
 app.addEventListener("input", (e) => {
@@ -393,6 +419,7 @@ app.addEventListener("input", (e) => {
   if (screen === "setup") store.set("party", party);
 });
 document.addEventListener("keydown", (e) => {
+  wake();
   if (screen === "question" && clock && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && "1234".includes(e.key))
     answer(shown[e.key - 1]);
 });

@@ -1,6 +1,6 @@
 # Obviously Wrong
 
-A daily quiz of trick questions about animals and nature. The obvious answer is the wrong one.
+A daily quiz of trick questions about animals and nature. The obvious answer is the wrong one. Made by Felix.
 
 - **Daily challenge:** 25 questions in 5 rounds, with 3 lives. Everyone gets the same questions each day.
 - **Three difficulties:** Easy (30 seconds a question), Medium (20) and Hard (15).
@@ -39,6 +39,8 @@ Then run `npm test`. With 105 questions in each tier, no question repeats within
 | `js/questions.js` | The question bank |
 | `js/game.js` | Rules: scoring, lives, choosing questions |
 | `js/app.js` | Screens and input |
+| `js/felix.js` | The drawing of Felix |
+| `js/sound.js` | Sound effects, with an on/off button in the game |
 | `style.css` | The look |
 
 The Archivo font is used under the SIL Open Font License (`fonts/LICENSE`).

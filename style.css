@@ -39,7 +39,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; text-align: l
 @keyframes strike { from { background-size: 0 .13em; } }
 
 /* home */
-.demo { margin: clamp(28px, 7vh, 64px) 0; padding: 20px 0 22px; border-block: 2px solid var(--ink); }
+.by { margin-top: 10px; color: var(--soft); }
+.demo { position: relative; margin: clamp(28px, 6vh, 56px) 0; padding: 20px 100px 22px 0; border-block: 2px solid var(--ink); }
+.demo .felix { position: absolute; right: 0; bottom: 0; height: 158px; }
 .demo dl { margin: 6px 0 0; font-size: clamp(30px, 8vw, 48px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
 .demo dt { display: none; }
 .demo dd { margin: 0; }
@@ -68,8 +70,18 @@ button { cursor: pointer; background: none; border: 0; padding: 0; text-align: l
 .opts button:disabled { cursor: default; color: var(--soft); }
 .opts .right:disabled { background: var(--ink); color: var(--bg); }
 .opts .right kbd { color: inherit; }
-.after { min-height: 128px; padding-top: 16px; }
-.after p { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: 19px; font-weight: 700; }
+.after { min-height: 172px; padding-top: 8px; }
+/* Felix stands on whatever is below him */
+.felix { display: block; flex: none; height: 104px; width: auto; }
+.say { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-right: 16px; }
+.say p { align-self: center; font-size: 17px; }
+.after .say p { font-size: 21px; font-weight: 700; line-height: 1.3; }
+.after .say span { display: block; }
+.say + .go { margin-top: 0; }
+.after .yes g { animation: hop .4s ease-out; }
+@keyframes hop { 40% { transform: translateY(-9px); } }
+.card { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; max-width: 440px; }
+.card .felix { height: 154px; }
 .bad { color: var(--red); }
 
 /* between rounds, results */
@@ -78,7 +90,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; text-align: l
 .big { font-size: clamp(64px, 21vw, 150px); line-height: .9; font-weight: 800; letter-spacing: -.05em; }
 .marks { display: grid; gap: 6px; }
 .marks li { display: flex; align-items: center; gap: 6px; }
-.marks span { width: 104px; color: var(--soft); font-size: 15px; }
+.marks span { width: 66px; color: var(--soft); font-size: 15px; }
 .marks i { width: 26px; height: 26px; border: 2px solid var(--rule); }
 .marks .y { background: var(--ink); border-color: var(--ink); }
 .marks .n { border-color: var(--red); background: linear-gradient(to top right, transparent 44%, var(--red) 44% 56%, transparent 56%); }
@@ -119,4 +131,4 @@ button { cursor: pointer; background: none; border: 0; padding: 0; text-align: l
   .q { margin: 16px 0; }
   .opts button { min-height: 54px; }
 }
-@media (prefers-reduced-motion: reduce) { .strike.draw { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .strike.draw, .after .yes g { animation: none; } }
