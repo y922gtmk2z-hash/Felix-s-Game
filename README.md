@@ -2,9 +2,11 @@
 
 A daily quiz of trick questions about animals and nature. The obvious answer is the wrong one. Made by Felix.
 
-- **Daily challenge:** 25 questions in 5 rounds, with 3 lives. Everyone gets the same questions each day.
+- **Daily challenge:** 25 questions in 5 rounds, with 3 lives. Finishing it several days running builds a days-in-a-row count. Everyone gets the same questions each day.
 - **Three difficulties:** Easy (30 seconds a question), Medium (20) and Hard (15).
-- **Scoring:** 100 points, plus up to 50 for speed and up to 100 for a streak.
+- **Boss questions:** the last question of each round has one true statement and three lies. Beat it to win back a life. Get it wrong and you lose one, like any other question.
+- **Explanations:** every answer comes with one line on why.
+- **Scoring:** 100 points, plus up to 50 for speed and up to 100 for a streak. A boss is worth 100 extra.
 - **Play together:** 2 to 6 players pass one device round, each with their own difficulty and lives.
 - **Past days:** catch up on any challenge you missed.
 
@@ -26,11 +28,11 @@ npm test
 Edit `js/questions.js`. Each line is one question:
 
 ```js
-["What do camels store in their humps?", "Fat", "Water", "Milk", "Sand"],
-//  question                            answer  tempting wrong answer, then two more
+["What do camels store in their humps?", "Fat", "Water", "Milk", "Sand", "The fat is an energy store."],
+// question, answer, tempting wrong answer, two more wrong answers, why
 ```
 
-Then run `npm test`. With 105 questions in each tier, no question repeats within 7 days on the same difficulty. Adding more makes that longer. Changing the bank also reshuffles which questions appear on which day, including past days.
+Then run `npm test`. Add new questions at the end of a list. No question repeats within 14 days on the same difficulty. Adding more makes that longer. Changing the bank also reshuffles which questions appear on which day, including past days.
 
 ## Files
 

@@ -6,11 +6,15 @@ export const PER_ROUND = 5;
 export const LIVES = 3;
 export const MAX_PLAYERS = 6;
 
-// seconds per question, and which tier each question comes from, round by round
+export const BOSS_SECONDS = 10; // extra time, as there is more to read
+export const BOSS_POINTS = 100;
+
+// Seconds per question, and which tier each question comes from, round by round.
+// The last question of every round is a boss: tier 4 is gentle, tier 5 is hard.
 export const LEVELS = {
-  easy:   { name: "Easy",   seconds: 30, mix: [[1,1,1,1,1], [1,1,1,1,2], [1,1,1,2,2], [1,1,2,2,2], [1,2,2,2,2]] },
-  medium: { name: "Medium", seconds: 20, mix: [[1,1,1,2,2], [1,1,2,2,2], [2,2,2,2,2], [2,2,2,2,3], [2,3,3,3,3]] },
-  hard:   { name: "Hard",   seconds: 15, mix: [[2,2,2,2,3], [2,2,2,3,3], [2,2,3,3,3], [2,3,3,3,3], [3,3,3,3,3]] },
+  easy:   { name: "Easy",   seconds: 30, mix: [[1,1,1,1,4], [1,1,1,2,4], [1,1,1,2,4], [1,1,2,2,4], [1,2,2,2,4]] },
+  medium: { name: "Medium", seconds: 20, mix: [[1,1,2,2,4], [1,2,2,2,4], [2,2,2,2,5], [2,2,2,3,5], [2,3,3,3,5]] },
+  hard:   { name: "Hard",   seconds: 15, mix: [[2,2,2,3,5], [2,2,3,3,5], [2,3,3,3,5], [2,3,3,3,5], [3,3,3,3,5]] },
 };
 
 export const ROUND_NAMES = ["Warm-up", "Getting sly", "Second-guess yourself", "Trust nothing", "Obviously wrong"];
@@ -56,7 +60,7 @@ export const dayLabel = (n) =>
 export function dailyQuestions(day, level) {
   const { mix } = LEVELS[level];
   const next = {};
-  for (const tier of [1, 2, 3]) {
+  for (const tier of Object.keys(TIERS).map(Number)) {
     const pool = shuffle(TIERS[tier], `${level}-${tier}`);
     const perDay = mix.flat().filter((t) => t === tier).length;
     let i = (day - 1) * perDay;
@@ -65,15 +69,15 @@ export function dailyQuestions(day, level) {
   return mix.map((round) => round.map((tier) => next[tier]()));
 }
 
-// Fewer questions each as the group grows, so a game stays under about 60 questions.
-export const perTurn = (players) => (players <= 2 ? 5 : players === 3 ? 3 : 2);
-const SLOTS = { 5: [0, 1, 2, 3, 4], 3: [0, 2, 4], 2: [0, 4] };
+// Fewer questions each as the group grows. Every turn still ends with a boss.
+export const perTurn = (players) => (players <= 2 ? 5 : players === 3 ? 4 : 3);
+const SLOTS = { 5: [0, 1, 2, 3, 4], 4: [0, 2, 3, 4], 3: [0, 3, 4] };
 
 // No question is dealt twice in a game. Ids in `avoid` are used only as a last resort.
 export function partyQuestions(levels, seed, avoid = []) {
   const skip = new Set(avoid);
   const deck = {};
-  for (const tier of [1, 2, 3]) {
+  for (const tier of Object.keys(TIERS)) {
     const pool = shuffle(TIERS[tier], `${seed}-${tier}`).map((q) => q.id);
     deck[tier] = [...pool.filter((id) => !skip.has(id)), ...pool.filter((id) => skip.has(id))];
   }
@@ -93,6 +97,8 @@ export const newPlayer = (name, level, questions) => ({
   marks: questions.map(() => ""), // one string per round: 1 right, 0 wrong
 });
 
+export const secondsFor = (level, question) => LEVELS[level].seconds + (question.boss ? BOSS_SECONDS : 0);
+
 export const points = (secondsLeft, seconds, streak) =>
   100 + Math.round((50 * Math.max(0, secondsLeft)) / seconds) + 10 * Math.min(streak - 1, 10);
 
@@ -105,13 +111,15 @@ export function applyAnswer(player, question, choice, secondsLeft, round) {
     player.streak = 0;
     const baited = choice === question.trap;
     if (baited) player.baited++;
-    return { right, baited, gained: 0 };
+    return { right, baited, gained: 0, healed: false };
   }
   player.streak++;
   player.best = Math.max(player.best, player.streak);
-  const gained = points(secondsLeft, LEVELS[player.level].seconds, player.streak);
+  const gained = points(secondsLeft, secondsFor(player.level, question), player.streak) + (question.boss ? BOSS_POINTS : 0);
   player.score += gained;
-  return { right, baited: false, gained };
+  const healed = question.boss && player.lives < LIVES;
+  if (healed) player.lives++;
+  return { right, baited: false, gained, healed };
 }
 
 // Rounds got through: all its questions answered. Losing the last life on a
@@ -121,6 +129,16 @@ export function roundsPassed(player) {
   const full = player.marks.filter((m, r) => m.length === player.questions[r].length).length;
   return player.lives <= 0 && full === played ? full - 1 : full;
 }
+
+// ---- days in a row. `s` is { last, count, best }; only a challenge started on
+// its own day counts, so catching up on past days doesn't.
+export function addDay(s, day) {
+  if (s && day <= s.last) return s;
+  const count = s && day === s.last + 1 ? s.count + 1 : 1;
+  return { last: day, count, best: Math.max(count, s?.best ?? 0) };
+}
+// yesterday's run is still alive until today ends
+export const daysInARow = (s, today) => (s && s.last >= today - 1 ? s.count : 0);
 
 export function shareText(day, result, url) {
   const rows = result.marks

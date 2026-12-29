@@ -52,6 +52,7 @@ const sounds = {
   wrong: () => { note(233, 0, 0.18); note(175, 0.15, 0.4, { slideTo: 130 }); },
   timeout: () => { whistle(0, 0.18); whistle(0.24, 0.55); },
   tick: () => note(1100, 0, 0.05, { type: "sine", volume: 0.09 }),
+  boss: () => [0, 0.22, 0.44].forEach((t, i) => note(i === 2 ? 98 : 131, t, i === 2 ? 0.7 : 0.2, { type: "sawtooth", volume: 0.09 })),
   win: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.13, i === 3 ? 0.7 : 0.2)),
   lose: () => [392, 370, 349, 294].forEach((f, i) => note(f, i * 0.2, i === 3 ? 0.7 : 0.22)),
 };

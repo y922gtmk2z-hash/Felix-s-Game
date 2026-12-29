@@ -36,6 +36,7 @@ const plural = (x, word) => `${x} ${word}${x === 1 ? "" : "s"}`;
 let run = null;
 let screen = "home";
 let clock = null; // { left, last, timer }
+let dayRun = store.get("dayRun"); // { last, count, best }, see addDay
 let greeted = false; // the home page flourish plays once
 let shown = null; // options in the order on screen
 
@@ -53,6 +54,7 @@ function show(name, html) {
   stopClock();
   screen = name;
   app.innerHTML = html;
+  document.body.classList.remove("boss");
   scrollTo(0, 0);
   const h = app.querySelector("h1");
   if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -83,7 +85,8 @@ function home() {
       <dl><dt>Obvious answer</dt><dd><span class="strike ${greeted ? "" : "draw"}">Milk</span></dd><dt>Right answer</dt><dd>Water</dd></dl>
     </section>
     <h2>Day ${day}, ${G.dayLabel(day)}</h2>
-    <p class="soft">25 trick questions. 5 rounds. 3 lives.</p>
+    <p class="soft">5 rounds, 3 lives, and a boss at the end of every round.</p>
+    ${dayRunHtml(day)}
     <div class="levels" role="radiogroup" aria-label="Difficulty">
       ${Object.entries(G.LEVELS).map(([id, l]) => `
         <label><input type="radio" name="level" value="${id}" ${id === level ? "checked" : ""}>
@@ -96,6 +99,14 @@ function home() {
       ${soundBtn()}
     </div>`);
   greeted = true;
+}
+
+function dayRunHtml(today) {
+  const count = G.daysInARow(dayRun, today);
+  if (!count) return "";
+  const played = dayRun.last >= today;
+  return `<p class="dayrun"><b class="num">${count}</b> <span>${count === 1 ? "day" : "days"} in a row${
+    played ? (dayRun.best > count ? `. Your best is ${dayRun.best}` : "") : `. Play today to make it ${count + 1}`}</span></p>`;
 }
 
 // ---- past days
@@ -156,7 +167,7 @@ function startDaily(day, lvl) {
   if (results[key]) return dailyResult(day, lvl);
   run = savedRun(key);
   if (!run) {
-    run = { key, day, party: false, seed: key, round: 0, turn: 0, qi: 0, scored: true,
+    run = { key, day, party: false, seed: key, round: 0, turn: 0, qi: 0, scored: true, onTheDay: day === G.dayNumber(),
             players: [G.newPlayer("", lvl, G.dailyQuestions(day, lvl))] };
     save();
   }
@@ -191,16 +202,21 @@ function question() {
   const p = player();
   const ids = p.questions[run.round];
   const q = BY_ID.get(ids[run.qi]);
+  const heading = q.boss
+    ? `<p class="bossline"><b>Boss question.</b> ${p.lives < G.LIVES ? "Beat it to win back a life" : `Beat it for ${G.BOSS_POINTS} extra points`}</p>`
+    : "";
   shown = G.shuffle(q.options, `${run.seed}:${q.id}`);
   show("question", `
     <div class="top"><button class="line" data-act="home">Quit</button>${soundBtn()}<span class="num" id="secs"></span></div>
     <div class="timer" id="timer"><i></i></div>
     <p class="stats num"><span>${run.party ? `<b>${esc(p.name)}</b>, ` : ""}Round ${run.round + 1}, question ${run.qi + 1} of ${ids.length}</span>
       <span>${p.streak > 1 ? `Streak <b>${p.streak}</b> &nbsp; ` : ""}<b id="score">${n(p.score)}</b> &nbsp; <span id="lives">${livesHtml(p)}</span></span></p>
-    <h1 class="q">${esc(q.q)}</h1>
+    ${heading}<h1 class="q">${esc(q.q)}</h1>
     <div class="opts">${shown.map((o, i) => `<button data-act="pick" data-i="${i}"><kbd aria-hidden="true">${i + 1}</kbd><span><span>${esc(o)}</span></span><span></span></button>`).join("")}</div>
     <div class="after" id="after"></div>`);
-  startClock(G.LEVELS[p.level].seconds);
+  document.body.classList.toggle("boss", q.boss);
+  if (q.boss) play("boss");
+  startClock(G.secondsFor(p.level, q));
 }
 
 function startClock(seconds) {
@@ -248,17 +264,17 @@ function answer(choice) {
   document.getElementById("score").textContent = n(p.score);
   document.getElementById("lives").innerHTML = livesHtml(p);
 
-  if (res.right) play("right", p.streak);
+  if (res.right) play(q.boss ? "win" : "right", p.streak);
   else play(choice === null ? "timeout" : "wrong");
 
-  const msg = res.right ? (p.streak > 2 ? `Right. ${p.streak} in a row` : "Right")
+  const msg = res.right && q.boss ? "Boss beaten" : res.right ? (p.streak > 2 ? `Right. ${p.streak} in a row` : "Right")
     : choice === null ? "Out of time"
     : res.baited ? "Too obvious" : "Wrong, and not even the obvious one";
   const last = p.lives <= 0 || run.qi >= p.questions[run.round].length;
   document.getElementById("after").innerHTML =
-    `<div class="say"><p><span class="${res.right ? "" : "bad"}">${msg}</span><span class="num">${res.right ? `+${res.gained} points` : p.lives > 0 ? plural(p.lives, "life").replace("lifes", "lives") + " left" : "No lives left"}</span></p>${felix(res.right ? "yes" : "no")}</div>
+    `<div class="say"><p><span class="${res.right ? "" : "bad"}">${msg}</span><span class="num">${res.healed ? `+${res.gained} and a life back` : res.right ? `+${res.gained} points` : p.lives > 0 ? plural(p.lives, "life").replace("lifes", "lives") + " left" : "No lives left"}</span><small>${esc(q.why)}</small></p>${felix(res.right ? "yes" : "no")}</div>
      <button class="go" data-act="next">${last ? "Continue" : "Next question"}</button>`;
-  live.textContent = res.right ? `${msg}.` : `${msg}. The answer is ${q.answer}.`;
+  live.textContent = `${msg}. ${res.right ? "" : `The answer is ${q.answer}. `}${q.why}`;
   app.querySelector("[data-act=next]").focus({ preventScroll: true });
   app.querySelector("[data-act=next]").scrollIntoView({ block: "nearest" });
 }
@@ -290,6 +306,10 @@ function finish() {
   if (!run.scored) return playedOn();
   results[run.key] = { level: p.level, score: p.score, passed: G.roundsPassed(p), best: p.best, baited: p.baited, marks: p.marks };
   store.set("results", results);
+  if (run.onTheDay) {
+    dayRun = G.addDay(dayRun, run.day);
+    store.set("dayRun", dayRun);
+  }
   play(p.lives > 0 ? "win" : "lose");
   dailyResult(run.day, p.level);
 }
@@ -304,6 +324,7 @@ function dailyResult(day, lvl) {
       <h1>${won ? "You got past all five rounds" : r.passed ? `You got past ${plural(r.passed, "round")}` : "Round 1 got you"}</h1>
       <div class="card">${marksHtml(r.marks, r.marks.map(() => G.PER_ROUND))}${felix(won ? "yes" : "no")}</div>
       <div class="facts num"><div><b>${n(r.score)}</b><span>points</span></div><div><b>${r.best}</b><span>longest streak</span></div><div><b>${r.baited}</b><span>obvious answers picked</span></div></div>
+      ${day >= G.dayNumber() ? dayRunHtml(day) : ""}
       <button class="go" data-act="share" data-day="${day}" data-level="${lvl}">Share result</button>
       <div class="links" style="margin-top:6px">
         ${won ? "" : `<button class="line" data-act="play-on" data-day="${day}" data-level="${lvl}">Play on from round ${r.passed + 1}</button>`}

@@ -6,9 +6,14 @@ import * as G from "../js/game.js";
 const all = Object.values(TIERS).flat();
 
 test("every question is unique and has four different options", () => {
-  assert.equal(new Set(all.map((q) => q.q)).size, all.length);
+  const plain = all.filter((q) => !q.boss);
+  const bosses = all.filter((q) => q.boss);
+  assert.equal(new Set(plain.map((q) => q.q)).size, plain.length);
+  assert.equal(new Set(bosses.map((q) => q.answer)).size, bosses.length);
   for (const q of all) {
     assert.equal(q.options.length, 4, q.q);
+    assert.ok(q.options.every((o) => o && o.length <= 60), q.q);
+    assert.ok(q.why.length > 10 && q.why.length <= 92, `${q.q} ${q.why}`);
     assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 4, q.q);
   }
 });
@@ -22,11 +27,11 @@ test("a daily is 5 rounds of 5 and the same for everyone", () => {
   }
 });
 
-test("no question repeats within any 7 days on the same difficulty", () => {
+test("no question repeats within any 14 days on the same difficulty", () => {
   for (const level in G.LEVELS)
     for (let start = 1; start < 40; start++) {
       const ids = [];
-      for (let d = start; d < start + 7; d++) ids.push(...G.dailyQuestions(d, level).flat());
+      for (let d = start; d < start + 14; d++) ids.push(...G.dailyQuestions(d, level).flat());
       assert.equal(new Set(ids).size, ids.length, `${level} from day ${start}`);
     }
 });
@@ -53,6 +58,37 @@ test("a party keeps clear of today's daily questions", () => {
   const today = Object.keys(G.LEVELS).flatMap((l) => G.dailyQuestions(3, l).flat());
   const dealt = G.partyQuestions(["easy", "easy"], "x", today).flat(2);
   assert.ok(dealt.every((id) => !today.includes(id)));
+});
+
+test("every round and every party turn ends with its only boss", () => {
+  const ok = (ids) => ids.map((id) => BY_ID.get(id).boss).indexOf(true) === ids.length - 1;
+  for (const level in G.LEVELS) {
+    assert.ok(G.dailyQuestions(4, level).every(ok));
+    for (let n = 2; n <= 6; n++) assert.ok(G.partyQuestions(Array(n).fill(level), n).flat().every(ok));
+  }
+});
+
+test("a boss gives a life back, but never more than three, and costs one if missed", () => {
+  const p = G.newPlayer("A", "easy", G.dailyQuestions(1, "easy"));
+  const boss = TIERS[4][0];
+  assert.deepEqual(G.applyAnswer(p, boss, boss.answer, 40, 0), { right: true, baited: false, gained: 250, healed: false });
+  assert.equal(p.lives, 3);
+  G.applyAnswer(p, boss, null, 0, 0);
+  assert.equal(p.lives, 2);
+  assert.equal(G.applyAnswer(p, boss, boss.answer, 0, 0).healed, true);
+  assert.equal(p.lives, 3);
+});
+
+test("days in a row", () => {
+  let s = G.addDay(null, 5);
+  s = G.addDay(s, 5);
+  assert.equal(s.count, 1);
+  s = G.addDay(G.addDay(s, 6), 7);
+  assert.deepEqual(s, { last: 7, count: 3, best: 3 });
+  assert.equal(G.daysInARow(s, 8), 3);
+  assert.equal(G.daysInARow(s, 9), 0);
+  assert.deepEqual(G.addDay(s, 9), { last: 9, count: 1, best: 3 });
+  assert.equal(G.daysInARow(null, 5), 0);
 });
 
 test("answers change score, streak and lives", () => {
